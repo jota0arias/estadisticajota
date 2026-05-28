@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Tabla de Frecuencias | JOTA</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 20px;
+    background-color: #f0f2f5;
+    color: #333;
+}
+
+.firma-jota {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background-color: #40E0D0;
+    color: black;
+    padding: 8px 15px;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.container {
+    max-width: 900px;
+    margin: 40px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    position: relative;
+}
+
+textarea {
+    width: 100%;
+    height: 120px;
+    margin-bottom: 15px;
+    padding: 10px;
+}
+
+button {
+    background-color: #40E0D0;
+    color: black;
+    border: none;
+    padding: 10px 20px;
+    margin-right: 10px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+}
+
+button:hover {
+    background-color: #2bc7b8;
+    transform: scale(1.05);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 10px;
+    text-align: center;
+}
+
+.total-row {
+    font-weight: bold;
+    background: #eee;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="firma-jota">JOTA</div>
+
+<h2>Sistema de Frecuencias Estadísticas</h2>
+
+<textarea id="dataInput" placeholder="Ejemplo: 80,81,35,33,69,..."></textarea>
+
+<br>
+
+<button onclick="generarTabla()">Tabla Simple</button>
+<button onclick="generarTablaIntervalos()">Tabla con Intervalos</button>
+<button onclick="limpiar()">Limpiar</button>
+<button onclick="exportarWord()">Exportar Word</button>
+
+<div id="tablaResultado"></div>
+</div>
+
+<script>
+
+function obtenerDatos() {
+    return document.getElementById('dataInput').value
+        .split(/[\s,]+/)
+        .filter(x => x.trim() !== "")
+        .map(Number)
+        .filter(x => !isNaN(x));
+}
+
+
+function generarTabla() {
+    let datos = obtenerDatos();
+    if (datos.length === 0) return alert("jota dice que no seas tan bestia primero ingresa algunos datos");
+
+    datos.sort((a,b) => a - b);
+
+    let count = {};
+    datos.forEach(x => count[x] = (count[x] || 0) + 1);
+
+    let valores = Object.keys(count).map(Number);
+    let n = datos.length;
+
+    let html = "<table><tr><th>Xi</th><th>fi</th><th>Fi</th><th>hi</th><th>Hi</th><th>%</th><th>% acum</th></tr>";
+
+    let Fi = 0, Hi = 0;
+
+    valores.forEach(v => {
+        let fi = count[v];
+        Fi += fi;
+
+        let hi = fi / n;
+        Hi += hi;
+
+        html += `<tr>
+        <td contenteditable="true">${v}</td>
+        <td contenteditable="true">${fi}</td>
+        <td contenteditable="true">${Fi}</td>
+        <td contenteditable="true">${hi.toFixed(2)}</td>
+        <td contenteditable="true">${Hi.toFixed(2)}</td>
+        <td contenteditable="true">${(hi*100).toFixed(0)}%</td>
+        <td contenteditable="true">${(Hi*100).toFixed(0)}%</td>
+        </tr>`;
+    });
+
+    html += `<tr class="total-row">
+    <td contenteditable="true">TOTAL</td>
+    <td contenteditable="true">${n}</td>
+    <td>-</td>
+    <td contenteditable="true">1.00</td>
+    <td>-</td>
+    <td contenteditable="true">100%</td>
+    <td contenteditable="true">100%</td>
+    </tr></table>`;
+
+    document.getElementById('tablaResultado').innerHTML = html;
+}
+
+
+function generarTablaIntervalos() {
+    let datos = obtenerDatos();
+    if (datos.length === 0) return alert("jota dice que no seas tan bestia primero ingresa algunos datos");
+
+    datos.sort((a,b) => a - b);
+
+    let n = datos.length;
+    let min = Math.min(...datos);
+    let max = Math.max(...datos);
+
+    let R = max - min;
+
+    let k = Math.round(1 + 3.3 * Math.log10(n));
+    let W = Math.round(R / k);
+
+    let intervalos = [];
+    let Li = min;
+
+    for (let i = 0; i < k; i++) {
+        let Ls = Li + W;
+        intervalos.push({ Li, Ls, fi: 0 });
+        Li = Ls;
+    }
+
+
+    intervalos[intervalos.length - 1].Ls = max;
+
+    datos.forEach(d => {
+        for (let i = 0; i < intervalos.length; i++) {
+
+            if (i === intervalos.length - 1) {
+                if (d >= intervalos[i].Li && d <= intervalos[i].Ls) {
+                    intervalos[i].fi++;
+                    break;
+                }
+            } else {
+                if (d >= intervalos[i].Li && d < intervalos[i].Ls) {
+                    intervalos[i].fi++;
+                    break;
+                }
+            }
+
+        }
+    });
+
+    let html = "<table><tr><th>Intervalo</th><th>Xi</th><th>fi</th><th>Fi</th><th>hi</th><th>Hi</th><th>%</th><th>% acum</th></tr>";
+
+    let Fi = 0, Hi = 0;
+
+    intervalos.forEach((int, i) => {
+
+        let xi = (int.Li + int.Ls) / 2;
+
+        Fi += int.fi;
+
+        let hi = int.fi / n;
+        Hi += hi;
+
+        let texto = (i === intervalos.length - 1)
+            ? `[${int.Li} - más]`
+            : `[${int.Li} - ${int.Ls})`;
+
+        html += `<tr>
+        <td contenteditable="true">${texto}</td>
+        <td contenteditable="true">${xi.toFixed(1)}</td>
+        <td contenteditable="true">${int.fi}</td>
+        <td contenteditable="true">${Fi}</td>
+        <td contenteditable="true">${hi.toFixed(2)}</td>
+        <td contenteditable="true">${Hi.toFixed(2)}</td>
+        <td contenteditable="true">${(hi*100).toFixed(0)}%</td>
+        <td contenteditable="true">${(Hi*100).toFixed(0)}%</td>
+        </tr>`;
+    });
+
+    html += `<tr class="total-row">
+    <td contenteditable="true">TOTAL</td>
+    <td>-</td>
+    <td contenteditable="true">${n}</td>
+    <td>-</td>
+    <td contenteditable="true">1.00</td>
+    <td>-</td>
+    <td contenteditable="true">100%</td>
+    <td contenteditable="true">100%</td>
+    </tr></table>`;
+
+    document.getElementById('tablaResultado').innerHTML = html;
+}
+
+function limpiar() {
+    document.getElementById('dataInput').value = "";
+    document.getElementById('tablaResultado').innerHTML = "";
+}
+
+//word
+function exportarWord() {
+    const tabla = document.getElementById("tablaResultado");
+
+    if (!tabla.innerHTML.trim()) {
+        alert("Primero genera la tabla");
+        return
+    }
+
+    const doc = document.implementation.createHTMLDocument("Tabla");
+
+    const style = doc.createElement("style");
+    style.textContent = `
+        table { border-collapse: collapse; width: 100%; }
+        td, th { border: 1px solid black; padding: 6px; text-align: center; }
+    `;
+
+    const titulo = doc.createElement("h2");
+    titulo.textContent = "Tabla de Frecuencias";
+
+    const copiaTabla = tabla.cloneNode(true);
+
+    doc.head.appendChild(style);
+    doc.body.appendChild(titulo);
+    doc.body.appendChild(copiaTabla);
+
+    const blob = new Blob(
+        ['\ufeff', doc.documentElement.outerHTML],
+        { type: "application/msword" }
+    );
+
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "tabla_frecuencias.doc";
+    link.click();
+}
+
+</script>
+
+</body>
+</html>
